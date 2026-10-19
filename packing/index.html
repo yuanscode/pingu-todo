@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yuan's packing list</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:20px 16px 40px;color:#222;background:#fafafa}
+h1{font-size:1.5em;margin:0 0 6px}h2{font-size:1em;color:#666;text-transform:uppercase;letter-spacing:.05em;margin:22px 0 6px}
+.bar{height:8px;background:#e5e5e5;border-radius:4px;overflow:hidden;margin:6px 0 4px}.bar div{height:100%;background:#4caf50;transition:width .3s}
+#prog{color:#555;font-size:.95em}
+ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #eee;border-radius:10px;padding:10px;margin:6px 0}
+li.drag{opacity:.7;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.h{cursor:grab;touch-action:none;user-select:none;font-size:1.3em;color:#aaa;padding:0 4px}
+input[type=checkbox]{width:22px;height:22px;flex:none}label{flex:1}
+#packed li label{color:#999;text-decoration:line-through}
+details{margin-top:22px}summary{font-weight:600;cursor:pointer}
+form{display:flex;gap:6px;margin-top:22px}#ni{flex:1;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:1em}select,button{padding:10px;border-radius:8px;border:1px solid #ccc;font-size:1em;background:#fff}
+#ab{background:#222;color:#fff;border:none}
+#reset{display:block;width:100%;margin-top:18px;padding:14px;background:#e53935;color:#fff;border:none;font-weight:600;font-size:1.05em;border-radius:10px}
+#msg{color:#c62828;font-size:.9em;min-height:1.2em}footer{margin-top:30px;text-align:center;color:#888;font-size:.9em}
+</style></head><body>
+<h1>Yuan's packing list</h1><div class="bar"><div id="pb" style="width:0"></div></div><div id="prog">Loading…</div><div id="msg"></div>
+<div id="secs"></div>
+<details id="pd" open><summary id="ps">Packed (0)</summary><ul id="packed"></ul></details>
+<form id="add"><input id="ni" placeholder="Add item" autocomplete="off"><select id="ns"></select><button id="ab">Add</button></form>
+<button id="reset">Start new trip</button>
+<footer>From Yuan's Grok bot</footer>
+<script>
+const U="https://api.restful-api.dev/objects/ff808181a09d98f701a155c3e0f02249",SEC=["Clothes","Toiletries","Tech","Extras"];let S=null,DRAG=false;
+const $=id=>document.getElementById(id),msg=t=>$("msg").textContent=t;
+SEC.forEach((s,k)=>{const o=document.createElement("option");o.value=k;o.textContent=s;$("ns").appendChild(o)});$("ns").value=3;
+const get=async()=>{const r=await fetch(U,{cache:"no-store"});if(!r.ok)throw 0;return r.json()};
+const put=async f=>{const p=await fetch(U,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.name,data:f.data})});if(!p.ok)throw 0;S=await p.json();render();msg("")};
+function ord(d){const m=new Map(d.i.map(x=>[x[0],x]));const o=(d.o||[]).filter(id=>m.has(id));d.i.forEach(x=>{if(!o.includes(x[0]))o.push(x[0])});return o.map(id=>m.get(id))}
+function li(x,done){const l=document.createElement("li");l.dataset.id=x[0];
+ if(!done){const h=document.createElement("span");h.className="h";h.textContent="≡";h.onpointerdown=e=>startDrag(e,l);l.appendChild(h)}
+ const c=document.createElement("input");c.type="checkbox";c.id="c"+x[0];c.checked=done;c.onchange=()=>toggle(x[0],c.checked);
+ const lb=document.createElement("label");lb.htmlFor=c.id;lb.textContent=x[1];l.append(c,lb);return l}
+function render(){if(!S||DRAG)return;const d=S.data,all=ord(d),dn=new Set(d.d||[]);const n=all.length,k=all.filter(x=>dn.has(x[0])).length;
+ $("prog").textContent=k+" of "+n+" packed";$("pb").style.width=(n?100*k/n:0)+"%";
+ const w=$("secs");w.innerHTML="";SEC.forEach((s,si)=>{const its=all.filter(x=>x[2]===si&&!dn.has(x[0]));if(!its.length)return;
+  const h=document.createElement("h2");h.textContent=s;const u=document.createElement("ul");u.dataset.s=si;its.forEach(x=>u.appendChild(li(x,false)));w.append(h,u)});
+ const p=$("packed");p.innerHTML="";all.filter(x=>dn.has(x[0])).forEach(x=>p.appendChild(li(x,true)));$("ps").textContent="Packed ("+k+")"}
+async function load(){if(DRAG)return;try{S=await get();render();msg("")}catch(e){msg("Couldn't load, retrying…")}}
+async function toggle(id,v){try{const f=await get();let d=new Set(f.data.d||[]);v?d.add(id):d.delete(id);f.data.d=[...d];await put(f)}catch(e){msg("Couldn't save, please try again");load()}}
+function startDrag(e,l){e.preventDefault();DRAG=true;const u=l.parentNode;l.classList.add("drag");l.setPointerCapture&&l.setPointerCapture(e.pointerId);
+ const mv=ev=>{const y=ev.clientY;for(const s of [...u.children]){if(s===l)continue;const r=s.getBoundingClientRect();if(y<r.top+r.height/2&&s.compareDocumentPosition(l)&4){u.insertBefore(l,s);break}if(y>r.top+r.height/2&&s.compareDocumentPosition(l)&2){u.insertBefore(l,s.nextSibling)}}};
+ const up=async()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);l.classList.remove("drag");
+  const nw=[...u.children].map(c=>+c.dataset.id);try{const f=await get();const cur=ord(f.data).map(x=>x[0]);let k=0;f.data.o=cur.map(id=>nw.includes(id)?nw[k++]:id);DRAG=false;await put(f)}catch(e){DRAG=false;msg("Couldn't save order, please try again");load()}};
+ document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)}
+$("add").onsubmit=async e=>{e.preventDefault();const I=$("ni"),t=I.value.trim();if(!t)return;$("ab").disabled=true;try{const f=await get();const id=f.data.i.reduce((m,x)=>Math.max(m,x[0]),0)+1;f.data.i.push([id,t,+$("ns").value]);f.data.o=[...(f.data.o||[]),id];await put(f);I.value=""}catch(e){msg("Couldn't add, please try again")}$("ab").disabled=false};
+$("reset").onclick=async()=>{if(!confirm("Start a new trip? This unticks everything. Your items and their order stay."))return;try{const f=await get();f.data.d=[];await put(f)}catch(e){msg("Couldn't reset, please try again")}};
+load();setInterval(load,15000);window.addEventListener("focus",load);
+</script></body></html>
